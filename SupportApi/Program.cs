@@ -68,12 +68,27 @@ app.MapPost("/tickets/{id:int}/assign", async (
     return Results.Ok(ticket);
 });
 
+app.MapPatch("/tickets/{id:int}/status", async (
+    int id,
+    UpdateTicketStatusRequest request,
+    TicketStore store,
+    IHubContext<TicketHub> hub) =>
+{
+    var ticket = store.UpdateStatus(id, request.Status);
+    if (ticket is null)
+        return Results.NotFound(new { message = $"Không tìm thấy yêu cầu {id}." });
+
+    await hub.Clients.All.SendAsync("TicketUpdated", ticket);
+    return Results.Ok(ticket);
+});
+
 app.Run();
 
 public sealed class TicketHub : Hub;
 
 public sealed record CreateTicketRequest(string RequesterId, string Subject, string Description);
 public sealed record AssignTicketRequest(string AssigneeId);
+public sealed record UpdateTicketStatusRequest(TicketStatus Status);
 
 [JsonConverter(typeof(JsonStringEnumConverter))]
 public enum TicketStatus
@@ -188,6 +203,25 @@ public sealed class TicketStore
                 TicketStatus.Assigned,
                 ticket.AssigneeId,
                 "Assigned"));
+            return Clone(ticket);
+        }
+    }
+
+    public Ticket? UpdateStatus(int id, TicketStatus status)
+    {
+        lock (_gate)
+        {
+            if (!_tickets.TryGetValue(id, out var ticket))
+                return null;
+
+            var now = DateTimeOffset.UtcNow;
+            ticket.Status = status;
+            ticket.UpdatedAt = now;
+            ticket.History.Add(new TicketHistoryEntry(
+                now,
+                status,
+                ticket.AssigneeId,
+                $"Status changed to {status}"));
             return Clone(ticket);
         }
     }

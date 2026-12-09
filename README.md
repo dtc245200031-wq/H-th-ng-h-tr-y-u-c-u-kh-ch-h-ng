@@ -33,3 +33,20 @@ dotnet run --project .\SupportConsole\SupportConsole.csproj -- http://localhost:
 ## Gán nhân viên xử lý
 
 `POST /tickets/{id}/assign` gán yêu cầu cho nhân viên theo `assigneeId` và cập nhật trạng thái thành `Assigned`.
+
+## Cập nhật trạng thái
+
+`PATCH /tickets/{id}/status` cập nhật trạng thái yêu cầu. Trạng thái hợp lệ:
+
+- `New`
+- `Assigned`
+- `InProgress`
+- `Resolved`
+
+Ví dụ body:
+
+```json
+{
+  "status": "InProgress"
+}
+```

@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hỗ trợ khách hàng</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: "Segoe UI", Arial, sans-serif;
+            color: #172033;
+            background: #f3f6fb;
+        }
+
+        * { box-sizing: border-box; }
+
+        body { margin: 0; }
+
+        header {
+            padding: 28px max(24px, calc((100% - 1120px) / 2));
+            color: white;
+            background: #174ea6;
+        }
+
+        header h1 { margin: 0 0 6px; font-size: 26px; }
+        header p { margin: 0; color: #dce8ff; }
+        #notification-message { margin-top: 8px; }
+
+        main {
+            display: grid;
+            grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+            gap: 22px;
+            max-width: 1120px;
+            margin: 28px auto;
+            padding: 0 20px;
+        }
+
+        section {
+            padding: 22px;
+            border: 1px solid #e1e7f0;
+            border-radius: 12px;
+            background: white;
+            box-shadow: 0 4px 14px #1720330a;
+        }
+
+        h2 { margin: 0 0 18px; font-size: 19px; }
+        label { display: block; margin: 14px 0 6px; font-weight: 600; }
+
+        input, textarea, select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #cbd4e1;
+            border-radius: 7px;
+            font: inherit;
+        }
+
+        textarea { min-height: 120px; resize: vertical; }
+
+        button {
+            padding: 10px 14px;
+            border: 0;
+            border-radius: 7px;
+            color: white;
+            background: #1769d2;
+            font: inherit;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        button:hover { background: #1056b0; }
+        button:disabled { cursor: wait; opacity: .65; }
+        .secondary { color: #174ea6; background: #eaf1fc; }
+        .secondary:hover { background: #dce8fa; }
+
+        .list-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .list-heading h2 { margin-bottom: 0; }
+        #tickets { display: grid; gap: 12px; margin-top: 18px; }
+        #lookup-form { margin-top: 18px; }
+        .lookup-row, .inline-action { display: flex; gap: 8px; }
+        .lookup-row input, .inline-action input, .inline-action select { min-width: 0; flex: 1; }
+
+        .ticket {
+            padding: 16px;
+            border: 1px solid #e1e7f0;
+            border-radius: 9px;
+        }
+
+        .ticket-top, .ticket-meta {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .ticket h3 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+        .ticket p { margin: 12px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .ticket-meta { justify-content: flex-start; flex-wrap: wrap; color: #586579; font-size: 13px; }
+        .ticket-id { color: #586579; font-size: 13px; white-space: nowrap; }
+        .status { padding: 4px 8px; border-radius: 999px; background: #eaf1fc; color: #174ea6; }
+        .ticket-actions {
+            display: grid;
+            grid-template-columns: auto minmax(180px, 1fr) minmax(240px, 1.4fr);
+            gap: 10px;
+            margin-top: 14px;
+            padding-top: 14px;
+            border-top: 1px solid #e1e7f0;
+        }
+        .ticket-actions input, .ticket-actions select { padding: 8px 10px; }
+        .empty, .message { color: #586579; }
+        .message { min-height: 20px; margin: 12px 0 0; }
+        .error { color: #b42318; }
+        .success { color: #18794e; }
+        #connection-status { margin-left: 10px; font-size: 13px; }
+
+        @media (max-width: 720px) {
+            main { grid-template-columns: 1fr; margin-top: 18px; }
+            header { padding: 24px; }
+            .ticket-actions { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 420px) {
+            .lookup-row, .inline-action { flex-wrap: wrap; }
+            .lookup-row input, .inline-action input, .inline-action select { flex-basis: 100%; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Hệ thống hỗ trợ yêu cầu khách hàng</h1>
+        <p>
+            Tạo, tra cứu và xử lý các yêu cầu hỗ trợ
+            <span id="connection-status" role="status">Đang kết nối thông báo...</span>
+        </p>
+        <p id="notification-message" role="status" aria-live="polite"></p>
+    </header>
+
+    <main>
+        <section>
+            <h2>Tạo yêu cầu hỗ trợ</h2>
+            <form id="ticket-form">
+                <label for="requesterId">Mã người gửi</label>
+                <input id="requesterId" name="requesterId" required maxlength="100">
+
+                <label for="subject">Tiêu đề</label>
+                <input id="subject" name="subject" required maxlength="200">
+
+                <label for="priority">Mức ưu tiên</label>
+                <select id="priority" name="priority" required>
+                    <option value="Low">Thấp</option>
+                    <option value="Normal" selected>Bình thường</option>
+                    <option value="High">Cao</option>
+                    <option value="Urgent">Khẩn cấp</option>
+                </select>
+
+                <label for="description">Nội dung yêu cầu</label>
+                <textarea id="description" name="description" required maxlength="5000"></textarea>
+
+                <button id="submit-button" type="submit">Gửi yêu cầu</button>
+                <p id="form-message" class="message" role="status" aria-live="polite"></p>
+            </form>
+        </section>
+
+        <section>
+            <div class="list-heading">
+                <h2>Danh sách yêu cầu</h2>
+                <button id="refresh-button" class="secondary" type="button">Làm mới</button>
+            </div>
+            <form id="lookup-form">
+                <label for="lookup-id">Tra cứu theo mã yêu cầu</label>
+                <div class="lookup-row">
+                    <input id="lookup-id" type="number" min="1" required>
+                    <button type="submit">Tra cứu</button>
+                    <button id="show-all-button" class="secondary" type="button">Xem tất cả</button>
+                </div>
+            </form>
+            <p id="lookup-message" class="message" role="status" aria-live="polite"></p>
+            <div id="tickets" aria-live="polite"></div>
+        </section>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@microsoft/signalr@10.0.0/dist/browser/signalr.min.js"></script>
+    <script>
+        const form = document.querySelector("#ticket-form");
+        const formMessage = document.querySelector("#form-message");
+        const submitButton = document.querySelector("#submit-button");
+        const refreshButton = document.querySelector("#refresh-button");
+        const lookupForm = document.querySelector("#lookup-form");
+        const lookupId = document.querySelector("#lookup-id");
+        const lookupMessage = document.querySelector("#lookup-message");
+        const showAllButton = document.querySelector("#show-all-button");
+        const ticketsContainer = document.querySelector("#tickets");
+        const connectionStatus = document.querySelector("#connection-status");
+        const notificationMessage = document.querySelector("#notification-message");
+        const statusLabels = {
+            New: "Mới",
+            Assigned: "Đã phân công",
+            InProgress: "Đang xử lý",
+            Resolved: "Đã giải quyết"
+        };
+        const priorityLabels = {
+            Low: "Thấp",
+            Normal: "Bình thường",
+            High: "Cao",
+            Urgent: "Khẩn cấp"
+        };
+
+        function setFormMessage(message, type = "") {
+            formMessage.textContent = message;
+            formMessage.className = `message ${type}`;
+        }
+
+        function setLookupMessage(message, type = "") {
+            lookupMessage.textContent = message;
+            lookupMessage.className = `message ${type}`;
+        }
+
+        async function responseError(response) {
+            const details = await response.text();
+            return `${response.status} ${response.statusText}${details ? `: ${details}` : ""}`;
+        }
+
+        function addText(parent, tagName, className, text) {
+            const element = document.createElement(tagName);
+            if (className) element.className = className;
+            element.textContent = text;
+            parent.append(element);
+            return element;
+        }
+
+        function renderTickets(tickets) {
+            ticketsContainer.replaceChildren();
+
+            if (tickets.length === 0) {
+                addText(ticketsContainer, "p", "empty", "Chưa có yêu cầu nào.");
+                return;
+            }
+
+            for (const ticket of tickets) {
+                const card = document.createElement("article");
+                card.className = "ticket";
+
+                const top = document.createElement("div");
+                top.className = "ticket-top";
+                addText(top, "h3", "", ticket.subject);
+                addText(top, "span", "ticket-id", `#${ticket.id}`);
+                card.append(top);
+
+                const meta = document.createElement("div");
+                meta.className = "ticket-meta";
+                addText(meta, "span", "", `Người gửi: ${ticket.requesterId}`);
+                addText(meta, "span", "status", statusLabels[ticket.status] ?? ticket.status);
+                addText(meta, "span", "", `Ưu tiên: ${priorityLabels[ticket.priority] ?? ticket.priority}`);
+                addText(meta, "span", "", `Nhóm: ${ticket.assigneeGroup || "Chưa phân nhóm"}`);
+                addText(meta, "span", "", `Nhân viên: ${ticket.assigneeId || "Chưa gán"}`);
+                addText(meta, "span", "", new Date(ticket.createdAt).toLocaleString("vi-VN"));
+                card.append(meta);
+
+                addText(card, "p", "", ticket.description);
+
+                const actions = document.createElement("div");
+                actions.className = "ticket-actions";
+
+                const queueButton = addText(actions, "button", "secondary", "Đưa vào hàng chờ");
+                queueButton.type = "button";
+                queueButton.dataset.action = "queue";
+                queueButton.dataset.ticketId = ticket.id;
+
+                const assignControls = document.createElement("div");
+                assignControls.className = "inline-action";
+                const assigneeInput = document.createElement("input");
+                assigneeInput.type = "text";
+                assigneeInput.placeholder = "Mã nhân viên";
+                assigneeInput.setAttribute("aria-label", `Mã nhân viên cho yêu cầu ${ticket.id}`);
+                assigneeInput.dataset.assigneeId = "";
+                assigneeInput.value = ticket.assigneeId || "";
+                assignControls.append(assigneeInput);
+                const assignButton = addText(assignControls, "button", "", "Gán nhân viên");
+                assignButton.type = "button";
+                assignButton.dataset.action = "assign";
+                assignButton.dataset.ticketId = ticket.id;
+                actions.append(assignControls);
+
+                const statusControls = document.createElement("div");
+                statusControls.className = "inline-action";
+                const statusSelect = document.createElement("select");
+                statusSelect.setAttribute("aria-label", `Trạng thái cho yêu cầu ${ticket.id}`);
+                statusSelect.dataset.ticketStatus = "";
+                for (const [value, label] of Object.entries(statusLabels)) {
+                    const option = document.createElement("option");
+                    option.value = value;
+                    option.textContent = label;
+                    statusSelect.append(option);
+                }
+                statusSelect.value = ticket.status;
+                statusControls.append(statusSelect);
+                const statusButton = addText(statusControls, "button", "", "Cập nhật");
+                statusButton.type = "button";
+                statusButton.dataset.action = "status";
+                statusButton.dataset.ticketId = ticket.id;
+                actions.append(statusControls);
+
+                card.append(actions);
+                addText(card, "p", "message", "").dataset.actionMessage = "";
+                ticketsContainer.append(card);
+            }
+        }
+
+        async function loadTickets() {
+            refreshButton.disabled = true;
+            try {
+                const response = await fetch("/tickets");
+                if (!response.ok) throw new Error(await responseError(response));
+                renderTickets(await response.json());
+            } catch (error) {
+                ticketsContainer.replaceChildren();
+                addText(ticketsContainer, "p", "error", `Không tải được danh sách: ${error.message}`);
+            } finally {
+                refreshButton.disabled = false;
+            }
+        }
+
+        form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            submitButton.disabled = true;
+            setFormMessage("");
+
+            const formData = new FormData(form);
+            const ticket = {
+                requesterId: formData.get("requesterId"),
+                subject: formData.get("subject"),
+                description: formData.get("description"),
+                priority: formData.get("priority")
+            };
+
+            try {
+                const response = await fetch("/tickets", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(ticket)
+                });
+                if (!response.ok) throw new Error(await responseError(response));
+
+                form.reset();
+                setFormMessage("Đã gửi yêu cầu thành công.", "success");
+                await loadTickets();
+            } catch (error) {
+                setFormMessage(`Không gửi được yêu cầu: ${error.message}`, "error");
+            } finally {
+                submitButton.disabled = false;
+            }
+        });
+
+        refreshButton.addEventListener("click", loadTickets);
+
+        lookupForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            const id = lookupId.value;
+            setLookupMessage("");
+
+            try {
+                const response = await fetch(`/tickets/${encodeURIComponent(id)}`);
+                if (response.status === 404) {
+                    ticketsContainer.replaceChildren();
+                    addText(ticketsContainer, "p", "empty", `Không tìm thấy yêu cầu #${id}.`);
+                    return;
+                }
+                if (!response.ok) throw new Error(await responseError(response));
+
+                renderTickets([await response.json()]);
+                setLookupMessage(`Đang hiển thị yêu cầu #${id}.`, "success");
+            } catch (error) {
+                setLookupMessage(`Tra cứu thất bại: ${error.message}`, "error");
+            }
+        });
+
+        showAllButton.addEventListener("click", () => {
+            setLookupMessage("");
+            loadTickets();
+        });
+
+        ticketsContainer.addEventListener("click", async (event) => {
+            const button = event.target.closest("button[data-action]");
+            if (!button) return;
+
+            const card = button.closest(".ticket");
+            const id = button.dataset.ticketId;
+            const action = button.dataset.action;
+            let url;
+            let options;
+
+            if (action === "queue") {
+                url = `/tickets/${id}/queue`;
+                options = { method: "POST" };
+            } else if (action === "assign") {
+                const assigneeId = card.querySelector("[data-assignee-id]").value.trim();
+                if (!assigneeId) {
+                    card.querySelector("[data-action-message]").textContent = "Hãy nhập mã nhân viên.";
+                    card.querySelector("[data-action-message]").className = "message error";
+                    return;
+                }
+                url = `/tickets/${id}/assign`;
+                options = {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ assigneeId })
+                };
+            } else {
+                const status = card.querySelector("[data-ticket-status]").value;
+                url = `/tickets/${id}/status`;
+                options = {
+                    method: "PATCH",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ status })
+                };
+            }
+
+            button.disabled = true;
+            const message = card.querySelector("[data-action-message]");
+            try {
+                const response = await fetch(url, options);
+                if (!response.ok) throw new Error(await responseError(response));
+                message.textContent = "Đã cập nhật yêu cầu thành công.";
+                message.className = "message success";
+                await loadTickets();
+            } catch (error) {
+                message.textContent = `Thao tác thất bại: ${error.message}`;
+                message.className = "message error";
+            } finally {
+                button.disabled = false;
+            }
+        });
+
+        async function connectNotifications() {
+            if (!window.signalR) {
+                connectionStatus.textContent = "Không tải được thư viện thông báo realtime.";
+                return;
+            }
+
+            try {
+                const configResponse = await fetch("/client-config");
+                if (!configResponse.ok)
+                    throw new Error(`Could not load client config (${configResponse.status}).`);
+                const config = await configResponse.json();
+                const hubUrl = `${config.notificationServiceUrl}/hubs/tickets`;
+                const connection = new signalR.HubConnectionBuilder()
+                    .withUrl(hubUrl)
+                    .withAutomaticReconnect()
+                    .build();
+
+                connection.on("TicketUpdated", (message) => {
+                    const changes = [];
+                    const changeType = typeof message.changeType === "string"
+                        ? message.changeType
+                        : "Updated";
+                    if (changeType.includes("Status")) {
+                        const status = statusLabels[message.status] ?? message.status ?? "đã thay đổi";
+                        changes.push(`Trạng thái: ${status}`);
+                    }
+                    if (changeType.includes("Assignee")) {
+                        const assignee = message.assigneeId || "Chưa gán";
+                        const group = message.assigneeGroup || "Chưa phân nhóm";
+                        changes.push(`Người xử lý: ${assignee} (${group})`);
+                    }
+                    if (changes.length === 0) changes.push("Có thay đổi mới");
+                    notificationMessage.textContent =
+                        `Yêu cầu #${message.ticketId} đã thay đổi — ${changes.join("; ")}.`;
+                    loadTickets();
+                });
+                connection.onreconnecting(() => {
+                    connectionStatus.textContent = "Đang kết nối lại thông báo...";
+                });
+                connection.onreconnected(() => {
+                    connectionStatus.textContent = "Đã kết nối realtime.";
+                });
+
+                try {
+                    await connection.start();
+                    connectionStatus.textContent = "Đã kết nối realtime.";
+                } catch (error) {
+                    connectionStatus.textContent = `Realtime chưa kết nối: ${error.message}`;
+                }
+            } catch (error) {
+                connectionStatus.textContent = `Realtime chưa kết nối: ${error.message}`;
+            }
+        }
+
+    loadTickets();
+    connectNotifications();
+    </script>
+</body>
+</html>

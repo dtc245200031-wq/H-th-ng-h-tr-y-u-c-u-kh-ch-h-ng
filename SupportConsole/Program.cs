@@ -10,7 +10,7 @@ while (true)
     Console.WriteLine("1. Tạo yêu cầu hỗ trợ");
     Console.WriteLine("2. Tra cứu danh sách/chi tiết yêu cầu");
     Console.WriteLine("3. Đưa yêu cầu mới vào queue");
-    Console.WriteLine("4. Worker gán yêu cầu cho nhân viên xử lý");
+    Console.WriteLine("4. Gán thủ công nhân viên xử lý");
     Console.WriteLine("5. Cập nhật trạng thái yêu cầu");
     Console.WriteLine("0. Thoát");
     Console.Write("Chọn chức năng: ");
@@ -48,9 +48,15 @@ async Task CreateTicketAsync()
     var subject = Console.ReadLine() ?? "";
     Console.Write("Nội dung: ");
     var description = Console.ReadLine() ?? "";
+    Console.WriteLine("Mức ưu tiên: Low, Normal, High, Urgent");
+    Console.Write("Nhập mức ưu tiên (mặc định Normal): ");
+    var priorityInput = Console.ReadLine()?.Trim();
+    var priority = new[] { "Low", "Normal", "High", "Urgent" }
+        .FirstOrDefault(value => string.Equals(value, priorityInput, StringComparison.OrdinalIgnoreCase))
+        ?? "Normal";
 
     using var response = await client.PostAsJsonAsync("/tickets",
-        new { requesterId, subject, description });
+        new { requesterId, subject, description, priority });
     var body = await response.Content.ReadAsStringAsync();
     Console.WriteLine($"{(int)response.StatusCode} {response.ReasonPhrase}");
     Console.WriteLine(body);

@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.vs/
+**/.vscode/
+data/
+*.db
+*.db-shm
+*.db-wal
+.git/

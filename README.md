@@ -35,6 +35,18 @@ Khi các container khởi động:
 - RabbitMQ Management: <http://localhost:15672> (`support` / `support`, chỉ dùng cho môi trường demo)
 - SignalR hub: <http://localhost:5200/hubs/tickets>
 
+Các thông số có thể thay đổi bằng biến môi trường trước lệnh `docker compose up`:
+
+```powershell
+$env:RABBITMQ_USER="support"
+$env:RABBITMQ_PASSWORD="support"
+$env:SUPPORT_API_PORT="5100"
+$env:NOTIFICATION_SERVICE_PORT="5200"
+$env:RABBITMQ_HOST_PORT="5672"
+$env:RABBITMQ_MANAGEMENT_PORT="15672"
+docker compose up --build
+```
+
 Nhấn `Ctrl+C` để dừng. Dữ liệu SQLite được lưu trong Docker volume và vẫn còn
 sau khi chạy `docker compose down`. Chỉ dùng `docker compose down -v` nếu muốn
 xóa dữ liệu demo.

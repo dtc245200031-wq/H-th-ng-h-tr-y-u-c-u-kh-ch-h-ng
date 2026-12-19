@@ -1,0 +1,77 @@
+services:
+  rabbitmq:
+    image: rabbitmq:4-management
+    environment:
+      RABBITMQ_DEFAULT_USER: "${RABBITMQ_USER:-support}"
+      RABBITMQ_DEFAULT_PASS: "${RABBITMQ_PASSWORD:-support}"
+    ports:
+      - "${RABBITMQ_HOST_PORT:-5672}:5672"
+      - "${RABBITMQ_MANAGEMENT_PORT:-15672}:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  support-api:
+    build:
+      context: .
+      dockerfile: SupportApi/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__SupportDatabase: "Data Source=/data/support.db"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__UserName: "${RABBITMQ_USER:-support}"
+      RabbitMq__Password: "${RABBITMQ_PASSWORD:-support}"
+      NotificationServiceUrl: "http://localhost:${NOTIFICATION_SERVICE_PORT:-5200}"
+    ports:
+      - "${SUPPORT_API_PORT:-5100}:8080"
+    volumes:
+      - support-data:/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+  assignment-worker:
+    build:
+      context: .
+      dockerfile: AssignmentWorker/Dockerfile
+    environment:
+      ConnectionStrings__SupportDatabase: "Data Source=/data/support.db"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__UserName: "${RABBITMQ_USER:-support}"
+      RabbitMq__Password: "${RABBITMQ_PASSWORD:-support}"
+    volumes:
+      - support-data:/data
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      support-api:
+        condition: service_started
+    restart: unless-stopped
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: NotificationService/Dockerfile
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      WebClientOrigin: "http://localhost:${SUPPORT_API_PORT:-5100}"
+      RabbitMq__HostName: rabbitmq
+      RabbitMq__Port: 5672
+      RabbitMq__UserName: "${RABBITMQ_USER:-support}"
+      RabbitMq__Password: "${RABBITMQ_PASSWORD:-support}"
+    ports:
+      - "${NOTIFICATION_SERVICE_PORT:-5200}:8080"
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  support-data:

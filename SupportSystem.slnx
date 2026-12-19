@@ -1,4 +1,7 @@
 <Solution>
+  <Project Path="AssignmentWorker/AssignmentWorker.csproj" />
+  <Project Path="NotificationService/NotificationService.csproj" />
   <Project Path="SupportApi\SupportApi.csproj" />
   <Project Path="SupportConsole\SupportConsole.csproj" />
+  <Project Path="SupportShared/SupportShared.csproj" />
 </Solution>

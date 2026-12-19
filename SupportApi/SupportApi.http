@@ -1,0 +1,46 @@
+@baseUrl = http://localhost:5100
+@ticketId = 1
+@requesterId = customer-01
+
+### Create a normal-priority support ticket
+POST {{baseUrl}}/tickets
+Content-Type: application/json
+
+{
+  "requesterId": "{{requesterId}}",
+  "subject": "Unable to access account",
+  "description": "The password reset link is not working.",
+  "priority": "Normal"
+}
+
+### List all tickets
+GET {{baseUrl}}/tickets
+
+### Get a ticket and its history
+GET {{baseUrl}}/tickets/{{ticketId}}
+
+### List tickets for one requester
+GET {{baseUrl}}/users/{{requesterId}}/tickets
+
+### Requeue a ticket for worker assignment
+POST {{baseUrl}}/tickets/{{ticketId}}/queue
+
+### Manually assign a ticket
+POST {{baseUrl}}/tickets/{{ticketId}}/assign
+Content-Type: application/json
+
+{
+  "assigneeId": "agent-01",
+  "assigneeGroup": "General Support"
+}
+
+### Update ticket status
+PATCH {{baseUrl}}/tickets/{{ticketId}}/status
+Content-Type: application/json
+
+{
+  "status": "InProgress"
+}
+
+### Check API health
+GET {{baseUrl}}/health

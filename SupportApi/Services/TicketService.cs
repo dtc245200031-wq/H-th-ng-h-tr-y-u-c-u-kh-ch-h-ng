@@ -170,6 +170,7 @@ public sealed class TicketService(SupportDbContext database) : ITicketService
             ticket.UpdatedAt,
             ticket.History
                 .OrderBy(entry => entry.At)
+                .ThenBy(entry => entry.Id)
                 .Select(entry => new TicketHistoryResponse(
                     entry.At,
                     entry.Status,

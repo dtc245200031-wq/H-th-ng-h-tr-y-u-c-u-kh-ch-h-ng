@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using SupportApi.Contracts;
 using SupportApi.Services;
 using SupportShared.Messaging;
+using SupportShared.Models;
 
 namespace SupportApi;
 
@@ -130,6 +131,16 @@ public static class TicketEndpoints
                         [nameof(request.Status)] = ["Status is invalid."]
                     });
 
+                var existing = await tickets.GetByIdAsync(id, cancellationToken);
+                if (existing is null)
+                    return TypedResults.NotFound();
+                if (!TicketStatusRules.IsValidTransition(existing.Status, request.Status))
+                    return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                    {
+                        [nameof(request.Status)] =
+                            [TicketStatusRules.GetValidationMessage(existing.Status, request.Status)]
+                    });
+
                 var ticket = await tickets.UpdateStatusAsync(id, request, cancellationToken);
                 if (ticket is null)
                     return TypedResults.NotFound();
@@ -168,6 +179,7 @@ public static class TicketEndpoints
             RabbitMqTopology.TicketEventsQueue,
             new TicketChangedMessage(
                 ticketId,
+                ticket.RequesterId,
                 ticket.Status.ToString(),
                 ticket.AssigneeId,
                 ticket.AssigneeGroup,

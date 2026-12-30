@@ -10,7 +10,11 @@ RabbitMQ, Assignment Worker và Notification Service dùng SignalR.
 3. Đưa yêu cầu mới vào queue để xử lý phân loại.
 4. Worker gán nhóm hoặc nhân viên xử lý theo quy tắc đơn giản.
 5. Cập nhật trạng thái yêu cầu: `New`, `Assigned`, `InProgress`, `Resolved`.
-6. Phát sự kiện realtime khi trạng thái hoặc người xử lý thay đổi; giao diện nhận sự kiện qua SignalR và tự làm mới danh sách.
+6. Phát sự kiện khi trạng thái hoặc người xử lý thay đổi.
+7. Gửi thông báo realtime qua SignalR tới người gửi, nhân viên hoặc nhóm xử lý đã đăng ký liên quan.
+8. Lưu và hiển thị lịch sử thay đổi của từng yêu cầu.
+
+Trạng thái cũng được kiểm tra theo quy trình `New` -> `Assigned` -> `InProgress` -> `Resolved`.
 
 ## Yêu cầu
 
@@ -25,6 +29,7 @@ trong terminal tương ứng) để nhường cổng `5100`.
 Mở Terminal tại thư mục chứa `docker-compose.yml`, sau đó chạy:
 
 ```powershell
+cd "C:\Users\ACER\OneDrive\Desktop\PTUDPT\H-th-ng-h-tr-y-u-c-u-kh-ch-h-ng"
 docker compose up --build
 ```
 
@@ -32,7 +37,7 @@ Khi các container khởi động:
 
 - Giao diện web: <http://localhost:5100>
 - OpenAPI: <http://localhost:5100/openapi/v1.json>
-- RabbitMQ Management: <http://localhost:15672> (`support` / `support`, chỉ dùng cho môi trường demo)
+- RabbitMQ Management: <http://localhost:15673> (`support` / `support`, chỉ dùng cho môi trường demo)
 - SignalR hub: <http://localhost:5200/hubs/tickets>
 
 Các thông số có thể thay đổi bằng biến môi trường trước lệnh `docker compose up`:
@@ -43,7 +48,7 @@ $env:RABBITMQ_PASSWORD="support"
 $env:SUPPORT_API_PORT="5100"
 $env:NOTIFICATION_SERVICE_PORT="5200"
 $env:RABBITMQ_HOST_PORT="5672"
-$env:RABBITMQ_MANAGEMENT_PORT="15672"
+$env:RABBITMQ_MANAGEMENT_PORT="15673"
 docker compose up --build
 ```
 
@@ -60,6 +65,10 @@ xóa dữ liệu demo.
 3. Worker ghi trạng thái, nhóm xử lý và lịch sử vào cùng cơ sở dữ liệu SQLite.
 4. Notification Service nhận sự kiện từ RabbitMQ và gửi `TicketUpdated` qua
    SignalR; giao diện web tự làm mới danh sách.
+
+Để nhận thông báo realtime, nhập mã người gửi/nhân viên hoặc nhóm xử lý vào
+phần đăng ký trên giao diện web. Bản demo chưa xác thực danh tính; các mã này
+chỉ dùng để định tuyến thông báo, không phải cơ chế bảo mật.
 
 ## Dữ liệu và API
 

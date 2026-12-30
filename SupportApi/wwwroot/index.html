@@ -25,6 +25,16 @@
         header h1 { margin: 0 0 6px; font-size: 26px; }
         header p { margin: 0; color: #dce8ff; }
         #notification-message { margin-top: 8px; }
+        .notification-subscription {
+            display: grid;
+            grid-template-columns: minmax(180px, 1fr) minmax(180px, 1fr) auto;
+            align-items: end;
+            gap: 10px;
+            max-width: 860px;
+            margin-top: 16px;
+        }
+        .notification-subscription label { margin: 0 0 6px; color: #dce8ff; }
+        .notification-subscription .message { grid-column: 1 / -1; margin: 0; color: #dce8ff; }
 
         main {
             display: grid;
@@ -112,6 +122,16 @@
             border-top: 1px solid #e1e7f0;
         }
         .ticket-actions input, .ticket-actions select { padding: 8px 10px; }
+        .ticket-history {
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #e1e7f0;
+        }
+        .ticket-history summary { cursor: pointer; font-weight: 600; }
+        .ticket-history ol { margin: 10px 0 0; padding-left: 22px; }
+        .ticket-history li { margin: 8px 0; color: #586579; }
+        .ticket-history time { display: block; font-size: 12px; }
+        .ticket-history p { margin: 4px 0 0; }
         .empty, .message { color: #586579; }
         .message { min-height: 20px; margin: 12px 0 0; }
         .error { color: #b42318; }
@@ -122,6 +142,8 @@
             main { grid-template-columns: 1fr; margin-top: 18px; }
             header { padding: 24px; }
             .ticket-actions { grid-template-columns: 1fr; }
+            .notification-subscription { grid-template-columns: 1fr; }
+            .notification-subscription .message { grid-column: auto; }
         }
 
         @media (max-width: 420px) {
@@ -138,6 +160,18 @@
             <span id="connection-status" role="status">Đang kết nối thông báo...</span>
         </p>
         <p id="notification-message" role="status" aria-live="polite"></p>
+        <form id="notification-subscription-form" class="notification-subscription">
+            <div>
+                <label for="notification-user-id">Mã người gửi hoặc nhân viên nhận thông báo</label>
+                <input id="notification-user-id" maxlength="100" autocomplete="off">
+            </div>
+            <div>
+                <label for="notification-team">Nhóm xử lý (không bắt buộc)</label>
+                <input id="notification-team" maxlength="100" autocomplete="off">
+            </div>
+            <button type="submit">Đăng ký nhận thông báo</button>
+            <p id="subscription-message" class="message" role="status" aria-live="polite"></p>
+        </form>
     </header>
 
     <main>
@@ -197,6 +231,11 @@
         const ticketsContainer = document.querySelector("#tickets");
         const connectionStatus = document.querySelector("#connection-status");
         const notificationMessage = document.querySelector("#notification-message");
+        const notificationSubscriptionForm = document.querySelector("#notification-subscription-form");
+        const notificationUserIdInput = document.querySelector("#notification-user-id");
+        const notificationTeamInput = document.querySelector("#notification-team");
+        const subscriptionMessage = document.querySelector("#subscription-message");
+        let ticketConnection = null;
         const statusLabels = {
             New: "Mới",
             Assigned: "Đã phân công",
@@ -233,6 +272,34 @@
             return element;
         }
 
+        async function applyNotificationSubscription() {
+            if (!ticketConnection || !window.signalR ||
+                ticketConnection.state !== signalR.HubConnectionState.Connected) {
+                throw new Error("Realtime chưa kết nối.");
+            }
+
+            const userId = notificationUserIdInput.value.trim();
+            const teamName = notificationTeamInput.value.trim();
+            await ticketConnection.invoke(
+                "SetNotificationSubscription",
+                userId || null,
+                teamName || null);
+            subscriptionMessage.textContent = userId || teamName
+                ? "Đã đăng ký nhận thông báo cho đối tượng đã nhập."
+                : "Đã hủy đăng ký nhận thông báo.";
+            subscriptionMessage.className = "message success";
+        }
+
+        notificationSubscriptionForm.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            try {
+                await applyNotificationSubscription();
+            } catch (error) {
+                subscriptionMessage.textContent = `Không cập nhật được đăng ký: ${error.message}`;
+                subscriptionMessage.className = "message error";
+            }
+        });
+
         function renderTickets(tickets) {
             ticketsContainer.replaceChildren();
 
@@ -262,6 +329,35 @@
                 card.append(meta);
 
                 addText(card, "p", "", ticket.description);
+
+                const historyEntries = Array.isArray(ticket.history) ? ticket.history : [];
+                const history = document.createElement("details");
+                history.className = "ticket-history";
+                addText(history, "summary", "", `Lịch sử thay đổi (${historyEntries.length})`);
+                if (historyEntries.length > 0) {
+                    const historyList = document.createElement("ol");
+                    for (const entry of historyEntries) {
+                        const item = document.createElement("li");
+                        const time = addText(
+                            item,
+                            "time",
+                            "",
+                            new Date(entry.at).toLocaleString("vi-VN"));
+                        time.dateTime = entry.at;
+                        const changes = [
+                            entry.action,
+                            `Trạng thái: ${statusLabels[entry.status] ?? entry.status}`,
+                            entry.assigneeId ? `Nhân viên: ${entry.assigneeId}` : "",
+                            entry.assigneeGroup ? `Nhóm: ${entry.assigneeGroup}` : ""
+                        ].filter(Boolean);
+                        addText(item, "p", "", changes.join(" — "));
+                        historyList.append(item);
+                    }
+                    history.append(historyList);
+                } else {
+                    addText(history, "p", "empty", "Chưa có lịch sử thay đổi.");
+                }
+                card.append(history);
 
                 const actions = document.createElement("div");
                 actions.className = "ticket-actions";
@@ -448,12 +544,12 @@
                     throw new Error(`Could not load client config (${configResponse.status}).`);
                 const config = await configResponse.json();
                 const hubUrl = `${config.notificationServiceUrl}/hubs/tickets`;
-                const connection = new signalR.HubConnectionBuilder()
+                ticketConnection = new signalR.HubConnectionBuilder()
                     .withUrl(hubUrl)
                     .withAutomaticReconnect()
                     .build();
 
-                connection.on("TicketUpdated", (message) => {
+                ticketConnection.on("TicketUpdated", (message) => {
                     const changes = [];
                     const changeType = typeof message.changeType === "string"
                         ? message.changeType
@@ -472,16 +568,27 @@
                         `Yêu cầu #${message.ticketId} đã thay đổi — ${changes.join("; ")}.`;
                     loadTickets();
                 });
-                connection.onreconnecting(() => {
+                ticketConnection.onreconnecting(() => {
                     connectionStatus.textContent = "Đang kết nối lại thông báo...";
                 });
-                connection.onreconnected(() => {
+                ticketConnection.onreconnected(() => {
                     connectionStatus.textContent = "Đã kết nối realtime.";
+                    if (notificationUserIdInput.value.trim() || notificationTeamInput.value.trim()) {
+                        applyNotificationSubscription().catch((error) => {
+                            subscriptionMessage.textContent =
+                                `Không đăng ký lại được: ${error.message}`;
+                            subscriptionMessage.className = "message error";
+                        });
+                    }
+                    loadTickets();
                 });
 
                 try {
-                    await connection.start();
+                    await ticketConnection.start();
                     connectionStatus.textContent = "Đã kết nối realtime.";
+                    if (notificationUserIdInput.value.trim() || notificationTeamInput.value.trim())
+                        await applyNotificationSubscription();
+                    await loadTickets();
                 } catch (error) {
                     connectionStatus.textContent = `Realtime chưa kết nối: ${error.message}`;
                 }

@@ -166,6 +166,7 @@ public sealed class Worker(
                 RabbitMqTopology.TicketEventsQueue,
                 new TicketChangedMessage(
                     ticket.Id,
+                    ticket.RequesterId,
                     ticket.Status.ToString(),
                     ticket.AssigneeId,
                     ticket.AssigneeGroup,

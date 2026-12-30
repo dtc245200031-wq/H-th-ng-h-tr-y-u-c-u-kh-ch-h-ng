@@ -84,7 +84,16 @@ public sealed class TicketNotificationConsumer(
 
             try
             {
-                await hub.Clients.All.SendAsync("TicketUpdated", message, cancellationToken);
+                var recipientGroups = new HashSet<string>(StringComparer.Ordinal);
+                if (!string.IsNullOrWhiteSpace(message.RequesterId))
+                    recipientGroups.Add($"user:{message.RequesterId.Trim()}");
+                if (!string.IsNullOrWhiteSpace(message.AssigneeId))
+                    recipientGroups.Add($"user:{message.AssigneeId.Trim()}");
+                if (!string.IsNullOrWhiteSpace(message.AssigneeGroup))
+                    recipientGroups.Add($"team:{message.AssigneeGroup.Trim()}");
+
+                await Task.WhenAll(recipientGroups.Select(group =>
+                    hub.Clients.Group(group).SendAsync("TicketUpdated", message, cancellationToken)));
                 await channel.BasicAckAsync(
                     delivery.DeliveryTag,
                     multiple: false,
